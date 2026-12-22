@@ -1,0 +1,6 @@
+obj_dir/
+*.vcd
+*.fst
+sw/*.elf
+sw/*.bin
+sw/firmware.hex
