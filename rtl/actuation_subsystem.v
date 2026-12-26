@@ -3,7 +3,7 @@
 // Company: 
 // Engineer: 
 // 
-// Create Date: 26.11.2026 16:45:48
+// Create Date: 26.12.2026 17:21:21
 // Design Name: 
 // Module Name: actuation_subsystem
 // Project Name: 
@@ -19,7 +19,6 @@
 // 
 //////////////////////////////////////////////////////////////////////////////////
 
-
 module actuation_subsystem #(
     parameter [0:0]  DEF_EN       = 1'b0,
     parameter [15:0] PERIOD_DEF   = 16'd2500,
@@ -28,13 +27,13 @@ module actuation_subsystem #(
     input  wire               clk,
     input  wire               rst_n,
 
-    // MMIO Slave Bus (Base 0x1000_4000)
-    input  wire               s_valid_i,
+    // v1.1 MMIO Slave Bus (Base 0x1000_4000)
+    input  wire               s_sel_i,
     input  wire               s_we_i,
-    input  wire [5:0]         s_addr_i,
+    input  wire [3:0]         s_be_i,
+    input  wire [11:0]        s_addr_i,
     input  wire [31:0]        s_wdata_i,
     output wire [31:0]        s_rdata_o,
-    output wire               s_ready_o,
 
     // Control & Safety Inputs
     input  wire               cmd_valid_i,
@@ -60,6 +59,26 @@ module actuation_subsystem #(
     output wire [15:0]        duty_r_o
 );
 
+    // -------------------------------------------------------------------------
+    // ACR-1: 2-Flop Synchronisers for Raw Bench Switch Inputs
+    // -------------------------------------------------------------------------
+    reg       bench_en_ff1,  bench_en_sync;
+    reg [1:0] bench_sel_ff1, bench_sel_sync;
+
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            bench_en_ff1   <= 1'b0;
+            bench_en_sync  <= 1'b0;
+            bench_sel_ff1  <= 2'b00;
+            bench_sel_sync <= 2'b00;
+        end else begin
+            bench_en_ff1   <= bench_en_i;
+            bench_en_sync  <= bench_en_ff1;
+            bench_sel_ff1  <= bench_sel_i;
+            bench_sel_sync <= bench_sel_ff1;
+        end
+    end
+
     // Internal Interconnection Wires
     wire        pwm_l, dir_l, zero_l;
     wire        pwm_r, dir_r, zero_r;
@@ -76,17 +95,17 @@ module actuation_subsystem #(
     ) u_pwm_gen (
         .clk             (clk),
         .rst_n           (rst_n),
-        .s_valid_i       (s_valid_i),
+        .s_sel_i         (s_sel_i),
         .s_we_i          (s_we_i),
+        .s_be_i          (s_be_i),
         .s_addr_i        (s_addr_i),
         .s_wdata_i       (s_wdata_i),
         .s_rdata_o       (s_rdata_o),
-        .s_ready_o       (s_ready_o),
         .cmd_valid_i     (cmd_valid_i),
         .cmd_i           (cmd_i),
         .pwm_enable_i    (pwm_enable_i),
-        .bench_en_i      (bench_en_i),
-        .bench_sel_i     (bench_sel_i),
+        .bench_en_i      (bench_en_sync),
+        .bench_sel_i     (bench_sel_sync),
         .in_deadtime_l_i (in_deadtime_l),
         .in_deadtime_r_i (in_deadtime_r),
         .pwm_l_o         (pwm_l),
@@ -138,3 +157,4 @@ module actuation_subsystem #(
     );
 
 endmodule
+
